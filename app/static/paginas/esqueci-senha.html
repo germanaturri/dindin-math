@@ -1,0 +1,31 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recuperar senha · DinDin Math</title><link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/css/style.css"></head>
+<body><div class="publica">
+  <section class="arte"><div class="marca" style="color:#fff"><span class="moeda" style="background:#fff;color:#047857">$</span>DinDin Math</div>
+    <div><h1>Esqueceu a senha? Acontece.</h1><p>Informe o e-mail da sua conta e enviaremos um link para você criar uma nova senha. Por segurança, o link vale 30 minutos e só pode ser usado uma vez.</p></div>
+    <small>Projeto Integrador · Desenvolvimento de Sistemas</small></section>
+  <section class="form"><div class="cartao">
+    <h2>Recuperar senha</h2><p style="color:var(--suave);margin:0 0 20px">Digite o e-mail cadastrado.</p>
+    <form id="form" novalidate>
+      <div class="erro-geral" role="alert"></div>
+      <div class="grupo"><label for="email">E-mail</label><input class="campo" id="email" name="email" type="email" autocomplete="email" required><div class="msg-campo"></div></div>
+      <button class="btn" style="width:100%;justify-content:center" type="submit">Enviar link de recuperação</button>
+    </form>
+    <div id="resultado" hidden>
+      <div class="sucesso" id="msg"></div>
+      <div id="demo" class="dica" hidden><b>Modo demonstração</b> (sem servidor de e-mail configurado): em produção este link chegaria por e-mail.<br><a id="linkDemo" href="#" style="word-break:break-all">Abrir link de redefinição</a></div>
+    </div>
+    <p style="text-align:center;font-size:14px;margin-top:18px"><a href="/app/login">← Voltar para o login</a></p>
+  </div></section>
+</div>
+<script src="/static/js/api.js"></script>
+<script>
+$('#form').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target; limparErros(f); const b = $('button', f); b.disabled = true;
+  try {
+    const r = await API.post('/api/auth/esqueci-senha', { email: f.email.value });
+    f.hidden = true; $('#resultado').hidden = false; $('#msg').textContent = r.mensagem;
+    if (r.link_demonstracao) { $('#demo').hidden = false; $('#linkDemo').href = r.link_demonstracao; }
+  } catch (erro) { mostrarErros(f, erro); } finally { b.disabled = false; }
+});
+</script></body></html>

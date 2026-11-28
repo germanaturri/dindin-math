@@ -1,0 +1,44 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relatórios · DinDin Math</title><link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/css/style.css"></head>
+<body><div class="app"><main class="conteudo">
+  <div class="topo"><div><h1>Relatórios</h1><p>Demonstrativo mensal e comparativos.</p></div>
+    <div style="display:flex;gap:10px;align-items:center"><div class="mesnav"><button class="btn sec peq" id="mesAnt" aria-label="Mês anterior">‹</button><span id="mesTxt"></span><button class="btn sec peq" id="mesProx" aria-label="Próximo mês">›</button></div>
+    <a class="btn" id="csv" href="#">⬇ Exportar CSV</a></div></div>
+  <div class="grade g3">
+    <div class="cartao"><h3>Demonstrativo do mês</h3><table class="tabela"><tbody id="demo"></tbody></table></div>
+    <div class="cartao grafico"><h3>Saídas por categoria</h3><div id="gSai"></div></div>
+    <div class="cartao grafico"><h3>Entradas por categoria</h3><div id="gEnt"></div></div>
+  </div>
+  <div class="grade" style="grid-template-columns:2fr 1fr;margin-top:16px">
+    <div class="cartao grafico"><h3>Evolução em 12 meses</h3><div id="gEvo"></div></div>
+    <div class="cartao"><h3>Saídas por forma de pagamento</h3><div id="gForma"></div></div>
+  </div>
+  <div class="cartao" style="margin-top:16px"><h3>Comparativo mensal</h3><table class="tabela"><thead><tr><th>Mês</th><th class="dir">Entradas</th><th class="dir">Saídas</th><th class="dir">Saldo</th></tr></thead><tbody id="tabEvo"></tbody></table></div>
+</main></div>
+<script src="/static/js/api.js"></script><script src="/static/js/graficos.js"></script>
+<script>
+let mes = mesAtual();
+async function carregar() {
+  $('#mesTxt').textContent = fmt.mesLongo(mes); $('#csv').href = '/api/relatorios/demonstrativo.csv?mes=' + mes;
+  const [r, sai, ent, forma, evo] = await Promise.all([API.get('/api/relatorios/resumo?mes=' + mes),
+    API.get('/api/relatorios/por-categoria?tipo=SAIDA&mes=' + mes), API.get('/api/relatorios/por-categoria?tipo=ENTRADA&mes=' + mes),
+    API.get('/api/relatorios/por-forma-pagamento?mes=' + mes), API.get('/api/relatorios/evolucao?meses=12&ate=' + mes)]);
+  const maior = sai.itens[0];
+  $('#demo').innerHTML = [
+    ['Total de entradas', `<b class="pos">${fmt.moeda(r.entradas)}</b>`], ['Total de saídas', `<b class="neg">${fmt.moeda(r.saidas)}</b>`],
+    ['Saldo do mês', `<b class="${r.saldo >= 0 ? 'pos' : 'neg'}">${fmt.moeda(r.saldo)}</b>`],
+    ['Taxa de poupança', r.taxa_poupanca === null ? '-' : r.taxa_poupanca.toLocaleString('pt-BR') + '%'],
+    ['Saídas no crédito', fmt.moeda(r.saidas_no_credito)], ['Lançamentos', r.quantidade],
+    ['Maior categoria de gasto', maior ? `${esc(maior.nome)} (${maior.percentual}%)` : '-'],
+  ].map(([a, b]) => `<tr><td>${a}</td><td class="dir num">${b}</td></tr>`).join('');
+  Graficos.rosca($('#gSai'), sai.itens, { rotuloCentro: 'Saídas' });
+  Graficos.rosca($('#gEnt'), ent.itens, { rotuloCentro: 'Entradas' });
+  Graficos.barras($('#gEvo'), evo);
+  Graficos.horizontais($('#gForma'), forma.itens.map((i) => ({ ...i, cor: '#2563EB' })));
+  let ini = 0; while (ini < evo.length - 1 && !evo[ini].entradas && !evo[ini].saidas) ini++;
+  $('#tabEvo').innerHTML = evo.slice(ini).reverse().map((d) => `<tr><td>${fmt.mesLongo(d.mes)}</td><td class="dir num pos">${fmt.moeda(d.entradas)}</td><td class="dir num neg">${fmt.moeda(d.saidas)}</td><td class="dir num ${d.saldo >= 0 ? 'pos' : 'neg'}"><b>${fmt.moeda(d.saldo)}</b></td></tr>`).join('');
+}
+$('#mesAnt').onclick = () => { mes = somarMes(mes, -1); carregar(); };
+$('#mesProx').onclick = () => { mes = somarMes(mes, 1); carregar(); };
+(async () => { await iniciarPagina('relatorios'); carregar(); })();
+</script></body></html>

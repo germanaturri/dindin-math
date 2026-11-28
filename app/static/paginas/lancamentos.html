@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lançamentos · DinDin Math</title><link rel="stylesheet" href="/static/css/style.css"></head>
+<title>Lançamentos · DinDin Math</title><link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/css/style.css"></head>
 <body><div class="app"><main class="conteudo">
   <div class="topo"><div><h1>Lançamentos</h1><p>Extrato de entradas e saídas com filtros.</p></div>
     <div style="display:flex;gap:10px;align-items:center"><div class="mesnav"><button class="btn sec peq" id="mesAnt" aria-label="Mês anterior">‹</button><span id="mesTxt"></span><button class="btn sec peq" id="mesProx" aria-label="Próximo mês">›</button></div>
@@ -34,7 +34,10 @@
     <div class="grupo"><label for="forma_pagamento_id">Forma de pagamento</label><select class="campo" id="forma_pagamento_id" name="forma_pagamento_id"></select><div class="msg-campo"></div></div>
     <div class="linha" id="blocoCartao" hidden>
       <div class="grupo"><label for="cartao_id">Cartão</label><select class="campo" id="cartao_id" name="cartao_id"></select><div class="msg-campo"></div></div>
+      <div class="grupo"><label for="parcelas">Parcelas</label><select class="campo" id="parcelas" name="parcelas"></select><div class="msg-campo"></div></div>
     </div>
+    <p id="previa" style="font-size:13px;color:var(--suave);margin:-6px 0 14px" hidden></p>
+    <p id="avisoParcela" style="font-size:13px;background:#FFFBEB;color:#92400E;border-radius:8px;padding:8px 10px" hidden>Compra parcelada: só descrição, categoria e observação podem ser editadas.</p>
     <div class="grupo"><label for="observacao">Observação (opcional)</label><input class="campo" id="observacao" name="observacao" maxlength="255"><div class="msg-campo"></div></div>
     <button class="btn" type="submit" style="width:100%;justify-content:center">Salvar</button>
   </form>

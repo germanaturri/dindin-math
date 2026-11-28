@@ -8,13 +8,16 @@ pagamento e visualizar gráficos comparativos e demonstrativos mensais.
 ## Funcionalidades
 
 - Cadastro, login e logout com senha protegida por hash
+- **Recuperação de senha** ("esqueci minha senha") com link enviado por e-mail, válido por 30 minutos e de uso único
 - Categorias personalizáveis (entradas e saídas, com cor)
 - Lançamentos com forma de pagamento (dinheiro, PIX, débito, crédito, boleto, transferência)
 - Cartões de crédito com limite, dia de fechamento e de vencimento
-- Compras no crédito associadas automaticamente à fatura do mês
-
-> Recuperação de senha, faturas detalhadas, parcelamento, dashboard, relatórios e simulador estão planejados para a Entrega 03.
+- **Faturas automáticas**: cada compra no crédito vai para a fatura correta; compras parceladas
+  geram uma parcela por fatura; faturas podem ser marcadas como pagas
 - Extrato com filtros (mês, tipo, categoria, forma de pagamento, busca)
+- **Dashboard** com indicadores e gráficos (gastos por categoria, entradas x saídas, formas de pagamento)
+- **Relatórios** com demonstrativo mensal, evolução de 12 meses e exportação em CSV
+- **Simulador de compra parcelada** (Tabela Price) que calcula os juros embutidos no parcelamento
 
 ## Tecnologias
 
@@ -24,9 +27,64 @@ pagamento e visualizar gráficos comparativos e demonstrativos mensais.
 | Back-end | Python 3.10+ e Flask 3 (API REST em JSON) |
 | Banco de dados | SQLite 3 (scripts DDL/DML em `database/`) |
 | Front-end | HTML5, CSS3 e JavaScript puro (Fetch API); gráficos em SVG, sem bibliotecas externas |
-| Testes | collection do Postman |
+| Testes | pytest (55 testes automatizados) e collection do Postman |
 | Versionamento | Git e GitHub |
 
+## Como executar
+
+Pré-requisito: [Python 3.10 ou superior](https://www.python.org/downloads/) (no Windows, marque
+"Add Python to PATH" na instalação).
+
+```bash
+# 1. Entrar na pasta do projeto
+cd dindin-math
+
+# 2. (opcional, recomendado) criar um ambiente virtual
+python -m venv .venv
+# Windows:            .venv\Scripts\activate
+# Linux/macOS:        source .venv/bin/activate
+
+# 3. Instalar as dependências
+pip install -r requirements.txt
+
+# 4. Iniciar (cria o banco com dados de exemplo na primeira execução)
+python run.py
+```
+
+Acesse **http://127.0.0.1:5000** e entre com a conta de demonstração:
+
+- **E-mail:** `demo@dindin.com`
+- **Senha:** `Demo1234`
+
+Para recriar o banco do zero: `python run.py --reset-db`.
+
+### Testes
+
+```bash
+python -m pytest -v
+```
+
+### Testar a API no Postman
+
+Importe `docs/postman/DinDinMath.postman_collection.json`, execute a requisição **Login (demo)**
+e depois rode a collection inteira pelo *Collection Runner* (38 requisições com testes).
+Documentação completa dos endpoints: [`docs/API.md`](docs/API.md).
+
+## Configuração (parâmetros de conexão)
+
+Veja `.env.example`. Principais variáveis de ambiente:
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `DINDIN_DB` | `instance/dindin.db` | Caminho do arquivo do banco SQLite |
+| `DINDIN_SECRET_KEY` | (chave de desenvolvimento) | Chave que assina o cookie de sessão |
+| `DINDIN_HOST` | `127.0.0.1` | Use `0.0.0.0` para acessar de outros computadores da rede |
+| `DINDIN_PORTA` | `5000` | Porta do servidor |
+| `DINDIN_SMTP_HOST`, `DINDIN_SMTP_PORTA`, `DINDIN_SMTP_USUARIO`, `DINDIN_SMTP_SENHA`, `DINDIN_SMTP_REMETENTE` | (vazio) | Servidor de e-mail para enviar o link de recuperação de senha (ex.: Gmail com "senha de app", porta 587) |
+| `DINDIN_MODO_DEMO` | `1` sem SMTP | Em modo demonstração, o link de recuperação aparece na tela e no terminal. Use `0` em produção |
+
+> **Recuperação de senha sem servidor de e-mail:** em "Esqueci minha senha", o link aparece na própria tela
+> (modo demonstração) e também no terminal onde o `python run.py` está rodando.
 
 ## Estrutura do projeto
 
@@ -35,10 +93,12 @@ dindin-math/
 ├── app/
 │   ├── __init__.py          # fábrica da aplicação e rotas das páginas
 │   ├── db.py                # conexão com o SQLite e criação do banco
-│   ├── auth.py              # cadastro, login, logout e decorador login_obrigatorio
+│   ├── auth.py              # cadastro, login, logout, recuperação de senha, login_obrigatorio
+│   ├── email_util.py        # envio de e-mail (SMTP) / modo demonstração
 │   ├── validacao.py         # validação e conversão do payload (dinheiro, datas...)
+│   ├── seguranca.py         # cabeçalhos HTTP, limite de tentativas (login e recuperação)
 │   ├── erros.py             # erros padronizados em JSON
-│   ├── api/                 # endpoints REST (categorias, formas de pagamento, cartões, lançamentos)
+│   ├── api/                 # endpoints REST (categorias, cartões, lançamentos, faturas, relatórios, simulador)
 │   ├── servicos/faturas.py  # regras do cartão: fatura de cada compra, divisão de parcelas
 │   └── static/              # front-end: paginas/*.html, css/, js/
 ├── database/                # 01_ddl.sql, 02_dml.sql, 03_consultas_exemplo.sql
@@ -46,15 +106,38 @@ dindin-math/
 │   ├── API.md
 │   ├── postman/
 │   ├── entrega-01/ … entrega-04/
+├── tests/                   # testes automatizados (pytest)
 ├── run.py                   # ponto de entrada
 └── requirements.txt
 ```
 
 ## Entregas do Projeto Integrador
 
-| Etapa | Conteúdo | Pasta |
-|---|---|---|
-| Entrega 01 - Planejamento | Escopo, tecnologias, diagramas UML e MER, cronograma |
-| Entrega 02 - Funcionalidades básicas | Scripts DDL/DML, wireframes, API e telas iniciais |
-| Entrega 03 - Funcionalidades complementares | Faturas, parcelamento, recuperação de senha, gráficos, relatórios, simulador, testes |
-| Entrega 04 - Entrega final | Prints, documento final, apresentação, produção científica |
+As pastas `docs/entrega-0N/` guardam só os PDFs de cada entrega. O código de cada item está no próprio repositório.
+
+### Entrega 01 - Planejamento (`docs/entrega-01/`)
+
+| Item | Onde está |
+|---|---|
+| Escopo, tecnologias, diagramas UML e MER, cronograma | `Entrega01_Diagramas_e_Cronograma.pdf` |
+| Documento do projeto (ABNT), versão 1 | `Documento_Projeto_v1.pdf` |
+
+### Entrega 02 - Funcionalidades básicas (`docs/entrega-02/`)
+
+| Item | Onde está |
+|---|---|
+| Scripts DDL e DML e parâmetros de conexão | `database/01_ddl.sql`, `database/02_dml.sql`, `database/03_consultas_exemplo.sql`, `database/README.md`, `.env.example` |
+| Wireframes das telas | `Documento_Projeto_v2.pdf` (seção de wireframes) |
+| Implementação inicial das telas | `app/static/paginas/` |
+| API / back-end | `app/` (Flask); documentação em `docs/API.md` |
+| Collection do Postman | `docs/postman/DinDinMath.postman_collection.json` |
+| Documento do projeto (ABNT), versão 2, e cronograma | `Documento_Projeto_v2.pdf`, `Cronograma.pdf` |
+
+### Entrega 03 - Funcionalidades complementares (`docs/entrega-03/`)
+
+| Item | Onde está |
+|---|---|
+| Passos 1, 2 e 4: revisão do planejamento, implementados x faltantes e plano de conclusão | `Balanco_Entrega03.pdf` |
+| Passo 3: itens faltantes implementados | recuperação de senha (`app/auth.py`, `app/email_util.py`), faturas e parcelamento (`app/api/faturas.py`, `app/servicos/faturas.py`), dashboard, relatórios e CSV (`app/api/relatorios.py`), simulador (`app/api/simulador.py`), segurança (`app/seguranca.py`) |
+| Qualidade técnica | testes em `tests/` e collection do Postman com 38 requisições |
+| Documento do projeto (ABNT), versão 3, e cronograma | `Documento_Projeto_v3.pdf`, `Cronograma.pdf` |

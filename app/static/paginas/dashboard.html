@@ -1,0 +1,54 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard · DinDin Math</title><link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/css/style.css"></head>
+<body><div class="app"><main class="conteudo">
+  <div class="topo"><div><h1 id="ola">Olá!</h1><p>Visão geral das suas finanças no mês.</p></div>
+    <div style="display:flex;gap:10px;align-items:center"><div class="mesnav"><button class="btn sec peq" id="mesAnt" aria-label="Mês anterior">‹</button><span id="mesTxt"></span><button class="btn sec peq" id="mesProx" aria-label="Próximo mês">›</button></div>
+    <a class="btn" href="/app/lancamentos#novo">+ Novo lançamento</a></div></div>
+  <div class="grade g4">
+    <div class="cartao kpi"><div class="rot">Entradas</div><div class="val pos num" id="kEnt">-</div><div class="sub" id="kEntVar"></div></div>
+    <div class="cartao kpi"><div class="rot">Saídas</div><div class="val neg num" id="kSai">-</div><div class="sub" id="kSaiVar"></div></div>
+    <div class="cartao kpi"><div class="rot">Saldo do mês</div><div class="val num" id="kSal">-</div><div class="sub" id="kPoup"></div></div>
+    <div class="cartao kpi"><div class="rot">Gasto no crédito</div><div class="val num" id="kCred">-</div><div class="sub" id="kCredPct"></div></div>
+  </div>
+  <div class="grade g2" style="margin-top:16px">
+    <div class="cartao grafico"><h3>Gastos por categoria</h3><div id="gCat"></div></div>
+    <div class="cartao grafico"><h3>Entradas x saídas (últimos 6 meses)</h3><div id="gEvo"></div></div>
+  </div>
+  <div class="grade g3" style="margin-top:16px">
+    <div class="cartao"><h3>Por forma de pagamento</h3><div id="gForma"></div></div>
+    <div class="cartao"><h3>Próximas faturas</h3><div id="faturas"></div></div>
+    <div class="cartao"><h3>Últimos lançamentos</h3><div id="ultimos"></div></div>
+  </div>
+</main></div>
+<script src="/static/js/api.js"></script><script src="/static/js/graficos.js"></script>
+<script>
+let mes = mesAtual();
+const variacao = (pct, inverso) => pct === null ? 'sem dados do mês anterior'
+  : `<span class="${(pct > 0) !== inverso ? 'pos' : 'neg'}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct).toLocaleString('pt-BR')}%</span> vs. mês anterior`;
+async function carregar() {
+  $('#mesTxt').textContent = fmt.mesLongo(mes);
+  const [r, cat, evo, forma, ult] = await Promise.all([
+    API.get('/api/relatorios/resumo?mes=' + mes), API.get('/api/relatorios/por-categoria?tipo=SAIDA&mes=' + mes),
+    API.get('/api/relatorios/evolucao?meses=6&ate=' + mes), API.get('/api/relatorios/por-forma-pagamento?mes=' + mes),
+    API.get('/api/lancamentos?mes=' + mes)]);
+  $('#kEnt').textContent = fmt.moeda(r.entradas); $('#kSai').textContent = fmt.moeda(r.saidas);
+  $('#kSal').textContent = fmt.moeda(r.saldo); $('#kSal').className = 'val num ' + (r.saldo >= 0 ? 'pos' : 'neg');
+  $('#kCred').textContent = fmt.moeda(r.saidas_no_credito);
+  $('#kEntVar').innerHTML = variacao(r.comparativo_mes_anterior.entradas_pct, false);
+  $('#kSaiVar').innerHTML = variacao(r.comparativo_mes_anterior.saidas_pct, true);
+  $('#kPoup').textContent = r.taxa_poupanca === null ? '' : `Você guardou ${r.taxa_poupanca.toLocaleString('pt-BR')}% do que entrou`;
+  $('#kCredPct').textContent = r.saidas ? `${Math.round(r.saidas_no_credito / r.saidas * 100)}% das saídas foram no cartão` : '';
+  Graficos.rosca($('#gCat'), cat.itens, { rotuloCentro: 'Saídas' });
+  Graficos.barras($('#gEvo'), evo);
+  Graficos.horizontais($('#gForma'), forma.itens.map((i) => ({ ...i, cor: '#2563EB' })));
+  $('#faturas').innerHTML = r.proximas_faturas.length ? r.proximas_faturas.map((f) => `<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F1F2F4">
+      <div><b style="color:var(--tinta)">${esc(f.cartao)}</b><br><small style="color:var(--suave)">vence ${fmt.data(f.data_vencimento)}</small></div><b class="num" style="color:var(--tinta)">${fmt.moeda(f.total)}</b></div>`).join('') + '<a href="/app/cartoes" style="font-size:13px;display:inline-block;margin-top:10px">Ver faturas →</a>'
+    : '<p class="vazio">Nenhuma fatura em aberto.</p>';
+  $('#ultimos').innerHTML = ult.itens.slice(0, 5).map((l) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #F1F2F4">
+      <div style="min-width:0"><b style="color:var(--tinta)">${esc(l.descricao)}</b><br><small style="color:var(--suave)">${fmt.data(l.data)} · ${esc(l.categoria)}</small></div>
+      <b class="num ${l.tipo === 'ENTRADA' ? 'pos' : 'neg'}" style="white-space:nowrap">${l.tipo === 'ENTRADA' ? '+' : '−'} ${fmt.moeda(l.valor)}</b></div>`).join('') || '<p class="vazio">Sem lançamentos.</p>';
+}
+$('#mesAnt').onclick = () => { mes = somarMes(mes, -1); carregar(); };
+$('#mesProx').onclick = () => { mes = somarMes(mes, 1); carregar(); };
+(async () => { const u = await iniciarPagina('dashboard'); $('#ola').textContent = `Olá, ${u.nome.split(' ')[0]}!`; carregar(); })();
+</script></body></html>

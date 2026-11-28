@@ -46,14 +46,17 @@ function mostrarErros(form, erro) {
   });
   const geral = $('.erro-geral', form);
   if (geral) { geral.textContent = erro.message; geral.style.display = 'block'; }
-  else if (!Object.keys(campos).length) avisar(erro.message, true);
+  else if (!Object.keys(campos).length && erro.message) avisar(erro.message, true);
 }
 function limparErros(form) { mostrarErros(form, { campos: {}, message: '' }); const g = $('.erro-geral', form); if (g) g.style.display = 'none'; }
 
 const MENU = [
+  ['dashboard', '◧', 'Dashboard'],
   ['lancamentos', '↕', 'Lançamentos'],
   ['cartoes', '💳', 'Cartões e faturas'],
   ['categorias', '🏷', 'Categorias'],
+  ['relatorios', '📊', 'Relatórios'],
+  ['simulador', '%', 'Simulador'],
 ];
 
 /* Monta a barra lateral e confere a sessão; devolve o usuário logado */

@@ -1,0 +1,39 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador · DinDin Math</title><link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/css/style.css"></head>
+<body><div class="app"><main class="conteudo">
+  <div class="topo"><div><h1>Simulador de compra parcelada</h1><p>Vale mais a pena parcelar ou pagar à vista? A matemática responde.</p></div></div>
+  <div class="grade" style="grid-template-columns:360px 1fr">
+    <div class="cartao"><form id="form" novalidate>
+      <div class="grupo"><label for="valor">Valor a financiar (preço parcelado) R$</label><input class="campo num" id="valor" name="valor" inputmode="decimal" value="1.200,00"><div class="msg-campo"></div></div>
+      <div class="linha">
+        <div class="grupo"><label for="parcelas">Parcelas</label><input class="campo" id="parcelas" name="parcelas" type="number" min="1" max="120" value="10"><div class="msg-campo"></div></div>
+        <div class="grupo"><label for="juros_mensal">Juros (% ao mês)</label><input class="campo" id="juros_mensal" name="juros_mensal" inputmode="decimal" value="2,5"><div class="msg-campo"></div></div>
+      </div>
+      <div class="grupo"><label for="valor_a_vista">Preço à vista (opcional) R$</label><input class="campo num" id="valor_a_vista" name="valor_a_vista" inputmode="decimal" value="1.100,00"><div class="msg-campo"></div></div>
+      <button class="btn" type="submit" style="width:100%;justify-content:center">Simular</button>
+      <p style="font-size:12.5px;color:var(--suave);margin-top:14px">Cálculo pela <b>Tabela Price</b>: parcela = PV · i / (1 − (1 + i)<sup>−n</sup>). Com o preço à vista, o sistema descobre a taxa de juros que está "escondida" no parcelamento.</p>
+    </form></div>
+    <div id="resultado"><div class="cartao vazio">Preencha os dados e clique em Simular.</div></div>
+  </div>
+</main></div>
+<script src="/static/js/api.js"></script>
+<script>
+$('#form').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target; limparErros(f);
+  try {
+    const r = await API.post('/api/simulador/parcelamento', { valor: f.valor.value, parcelas: f.parcelas.value, juros_mensal: f.juros_mensal.value, valor_a_vista: f.valor_a_vista.value || null });
+    const c = r.comparacao_a_vista;
+    $('#resultado').innerHTML = `
+      <div class="grade g3">
+        <div class="cartao kpi"><div class="rot">Parcela</div><div class="val num">${fmt.moeda(r.valor_parcela)}</div><div class="sub">${r.parcelas}x · ${r.juros_mensal.toLocaleString('pt-BR')}% a.m. (${r.juros_anual_equivalente.toLocaleString('pt-BR')}% a.a.)</div></div>
+        <div class="cartao kpi"><div class="rot">Total pago</div><div class="val num">${fmt.moeda(r.total_pago)}</div><div class="sub">juros: ${fmt.moeda(r.total_juros)}</div></div>
+        <div class="cartao kpi"><div class="rot">Comparação</div>${c ? `<div class="val num ${c.diferenca > 0 ? 'neg' : 'pos'}">${c.diferenca > 0 ? '+' : ''}${fmt.moeda(c.diferenca)}</div><div class="sub">${c.recomendacao}; juros embutidos de ${c.taxa_embutida_mensal.toLocaleString('pt-BR')}% a.m.</div>` : '<div class="sub" style="margin-top:10px">Informe o preço à vista para comparar.</div>'}</div>
+      </div>
+      <div class="cartao" style="margin-top:16px"><h3>Tabela de amortização</h3><div style="max-height:380px;overflow:auto">
+      <table class="tabela"><thead><tr><th>Parcela</th><th class="dir">Valor</th><th class="dir">Juros</th><th class="dir">Amortização</th><th class="dir">Saldo devedor</th></tr></thead><tbody>
+      ${r.tabela.map((t) => `<tr><td>${t.parcela}</td><td class="dir num">${fmt.moeda(t.valor)}</td><td class="dir num">${fmt.moeda(t.juros)}</td><td class="dir num">${fmt.moeda(t.amortizacao)}</td><td class="dir num">${fmt.moeda(t.saldo)}</td></tr>`).join('')}
+      </tbody></table></div></div>`;
+  } catch (er) { mostrarErros(f, er); }
+});
+(async () => { await iniciarPagina('simulador'); $('#form').requestSubmit(); })();
+</script></body></html>

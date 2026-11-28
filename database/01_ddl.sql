@@ -10,6 +10,7 @@
 PRAGMA foreign_keys = ON;
 
 DROP VIEW  IF EXISTS vw_fatura_total;
+DROP TABLE IF EXISTS recuperacao_senha;
 DROP TABLE IF EXISTS lancamento;
 DROP TABLE IF EXISTS fatura;
 DROP TABLE IF EXISTS cartao;
@@ -26,6 +27,21 @@ CREATE TABLE usuario (
     email       TEXT    NOT NULL UNIQUE COLLATE NOCASE,
     senha_hash  TEXT    NOT NULL,
     criado_em   TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+-- ---------------------------------------------------------------------
+-- RECUPERACAO_SENHA: pedidos de "esqueci minha senha"
+-- Guarda apenas o HASH (SHA-256) do token enviado por e-mail; o token em si
+-- nunca fica no banco. Cada token vale 30 minutos e só pode ser usado uma vez.
+-- ---------------------------------------------------------------------
+CREATE TABLE recuperacao_senha (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id  INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    token_hash  TEXT    NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+    criado_em   TEXT    NOT NULL DEFAULT (datetime('now')),
+    expira_em   TEXT    NOT NULL,
+    usado_em    TEXT,
+    CHECK (expira_em > criado_em)
 );
 
 -- ---------------------------------------------------------------------
@@ -119,6 +135,7 @@ CREATE INDEX idx_lancamento_categoria    ON lancamento (categoria_id);
 CREATE INDEX idx_lancamento_fatura       ON lancamento (fatura_id);
 CREATE INDEX idx_categoria_usuario       ON categoria (usuario_id);
 CREATE INDEX idx_fatura_cartao           ON fatura (cartao_id, mes_referencia);
+CREATE INDEX idx_recuperacao_usuario    ON recuperacao_senha (usuario_id);
 
 -- Visão com o valor total de cada fatura (soma das parcelas que caem nela)
 CREATE VIEW vw_fatura_total AS

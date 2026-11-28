@@ -1,0 +1,37 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova senha · DinDin Math</title><link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/css/style.css"></head>
+<body><div class="publica">
+  <section class="arte"><div class="marca" style="color:#fff"><span class="moeda" style="background:#fff;color:#047857">$</span>DinDin Math</div>
+    <div><h1>Crie uma nova senha.</h1><p>Escolha uma senha com pelo menos 8 caracteres, misturando letras e números. Depois disso, as sessões abertas com a senha antiga serão encerradas.</p></div>
+    <small>Projeto Integrador · Desenvolvimento de Sistemas</small></section>
+  <section class="form"><div class="cartao">
+    <h2>Nova senha</h2><p style="color:var(--suave);margin:0 0 20px" id="sub">Verificando o link...</p>
+    <form id="form" novalidate hidden>
+      <div class="erro-geral" role="alert"></div>
+      <div class="grupo"><label for="senha">Nova senha</label><input class="campo" id="senha" name="senha" type="password" autocomplete="new-password" required><div class="msg-campo"></div><small style="color:var(--suave)">Mínimo de 8 caracteres, com letras e números.</small></div>
+      <div class="grupo"><label for="confirmar">Confirmar nova senha</label><input class="campo" id="confirmar" name="confirmar" type="password" autocomplete="new-password" required><div class="msg-campo"></div></div>
+      <button class="btn" style="width:100%;justify-content:center" type="submit">Salvar nova senha</button>
+    </form>
+    <div id="invalido" class="erro-geral"></div>
+    <p style="text-align:center;font-size:14px;margin-top:18px"><a href="/app/esqueci-senha" id="novoLink" hidden>Pedir um novo link</a><span id="sep" hidden> · </span><a href="/app/login" id="voltar">← Voltar para o login</a></p>
+  </div></section>
+</div>
+<script src="/static/js/api.js"></script>
+<script>
+const token = new URLSearchParams(location.search).get('token') || '';
+(async () => {
+  try {
+    const r = await API.get('/api/auth/redefinir-senha/validar?token=' + encodeURIComponent(token));
+    $('#sub').textContent = 'Conta: ' + r.email; $('#form').hidden = false; $('#senha').focus();
+  } catch (erro) {
+    $('#sub').textContent = ''; $('#invalido').style.display = 'block'; $('#invalido').textContent = erro.message; $("#novoLink").hidden = false; $("#sep").hidden = false;
+  }
+})();
+$('#form').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target; limparErros(f);
+  if (f.senha.value !== f.confirmar.value) return mostrarErros(f, { message: 'As senhas não conferem', campos: { confirmar: 'As senhas não conferem' } });
+  const b = $('button', f); b.disabled = true;
+  try { await API.post('/api/auth/redefinir-senha', { token, senha: f.senha.value }); location.href = '/app/login?redefinida=1'; }
+  catch (erro) { mostrarErros(f, erro); } finally { b.disabled = false; }
+});
+</script></body></html>

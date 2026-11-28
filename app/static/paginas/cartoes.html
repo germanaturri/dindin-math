@@ -1,9 +1,13 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cartões e faturas · DinDin Math</title><link rel="stylesheet" href="/static/css/style.css"></head>
+<title>Cartões e faturas · DinDin Math</title><link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/css/style.css"></head>
 <body><div class="app"><main class="conteudo">
   <div class="topo"><div><h1>Cartões e faturas</h1><p>Limites, fechamento e vencimento de cada cartão de crédito.</p></div><button class="btn" id="novo">+ Novo cartão</button></div>
   <div class="grade g3" id="cartoes"></div>
-  <div id="areaFaturas"></div>
+  <div class="grade" style="grid-template-columns:400px 1fr;margin-top:18px" id="areaFaturas">
+    <div class="cartao"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="margin:0">Faturas</h3>
+      <select class="campo" id="selCartao" style="width:auto" aria-label="Cartão"></select></div><div id="listaFaturas"></div></div>
+    <div class="cartao" id="detalheFatura"><p class="vazio">Selecione uma fatura.</p></div>
+  </div>
 </main></div>
 <div class="painel" id="painel"><div class="caixa" role="dialog" aria-labelledby="tituloForm">
   <header><h2 id="tituloForm">Novo cartão</h2><button class="icone-btn" onclick="fecharPainel('painel')" aria-label="Fechar">✕</button></header>
@@ -22,4 +26,5 @@
   </form></div></div>
 <script src="/static/js/api.js"></script>
 <script src="/static/js/cartoes.js"></script>
+<script src="/static/js/faturas.js"></script>
 </body></html>

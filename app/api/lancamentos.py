@@ -1,12 +1,13 @@
 """Lançamentos de entradas e saídas (UC06, UC07 e UC09)."""
 import datetime as dt
+import uuid
 
 from flask import Blueprint, g, jsonify, request
 
 from ..auth import login_obrigatorio
 from ..db import get_db, linha_para_dict, linhas_para_lista
 from ..erros import ErroApi, ErroValidacao, NaoEncontrado
-from ..servicos.faturas import obter_ou_criar_fatura
+from ..servicos.faturas import dividir_parcelas, obter_ou_criar_fatura, somar_meses_data
 from ..validacao import (centavos_para_reais, corpo_json, data_iso, dinheiro_em_centavos,
                          inteiro, mes_param, opcao, texto, verificar)
 
@@ -92,6 +93,7 @@ def _validar(dados: dict) -> dict:
         "forma_pagamento_id": inteiro(dados, "forma_pagamento_id", erros, 1),
         "observacao": texto(dados, "observacao", erros, 0, 255, obrigatorio=False),
         "cartao": None,
+        "parcelas": 1,
     }
     if v["categoria_id"]:
         cat = db.execute("SELECT tipo FROM categoria WHERE id = ? AND usuario_id = ?",
@@ -120,6 +122,11 @@ def _validar(dados: dict) -> dict:
                 erros["cartao_id"] = "Cartão desativado"
             else:
                 v["cartao"] = dict(cartao)
+        v["parcelas"] = inteiro(dados, "parcelas", erros, 1, 48, obrigatorio=False, padrao=1) or 1
+    elif dados.get("parcelas") not in (None, "", 1, "1"):
+        erros["parcelas"] = "Parcelamento só é permitido no cartão de crédito"
+    if (v["valor_centavos"] and v["parcelas"] > 1 and v["valor_centavos"] < v["parcelas"]):
+        erros["parcelas"] = "Valor pequeno demais para essa quantidade de parcelas"
     verificar(erros)
     return v
 
@@ -127,20 +134,36 @@ def _validar(dados: dict) -> dict:
 @bp.post("")
 @login_obrigatorio
 def criar():
+    """Registra o lançamento. Compras parceladas no crédito geram uma linha por parcela,
+    cada uma com a data do seu mês e associada à fatura em que cai."""
     v = _validar(corpo_json())
     db = get_db()
-    cartao_id = fatura_id = None
-    if v["cartao"]:
-        cartao_id = v["cartao"]["id"]
-        fatura_id = obter_ou_criar_fatura(db, v["cartao"], dt.date.fromisoformat(v["data"]))
-    cur = db.execute(
-        """INSERT INTO lancamento (usuario_id, tipo, descricao, valor_centavos, data, categoria_id,
-                                   forma_pagamento_id, cartao_id, fatura_id, observacao)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (g.usuario["id"], v["tipo"], v["descricao"], v["valor_centavos"], v["data"], v["categoria_id"],
-         v["forma_pagamento_id"], cartao_id, fatura_id, v["observacao"]))
-    db.commit()
-    return jsonify(mensagem="Lançamento registrado", lancamentos=[buscar(cur.lastrowid)]), 201
+    data = dt.date.fromisoformat(v["data"])
+    n = v["parcelas"] if v["cartao"] else 1
+    valores = dividir_parcelas(v["valor_centavos"], n)
+    grupo = uuid.uuid4().hex[:12] if n > 1 else None
+    ids = []
+    try:
+        for i, valor in enumerate(valores, start=1):
+            cartao_id = fatura_id = None
+            if v["cartao"]:
+                cartao_id = v["cartao"]["id"]
+                fatura_id = obter_ou_criar_fatura(db, v["cartao"], data, parcela=i)
+            descricao = f"{v['descricao']} ({i}/{n})" if n > 1 else v["descricao"]
+            cur = db.execute(
+                """INSERT INTO lancamento (usuario_id, tipo, descricao, valor_centavos, data, categoria_id,
+                                           forma_pagamento_id, cartao_id, fatura_id, parcela_numero,
+                                           parcela_total, grupo_parcelamento, observacao)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (g.usuario["id"], v["tipo"], descricao, valor, somar_meses_data(data, i - 1).isoformat(),
+                 v["categoria_id"], v["forma_pagamento_id"], cartao_id, fatura_id, i, n, grupo, v["observacao"]))
+            ids.append(cur.lastrowid)
+        db.commit()                       # tudo ou nada: transação única
+    except Exception:
+        db.rollback()
+        raise
+    msg = f"Compra registrada em {n} parcelas" if n > 1 else "Lançamento registrado"
+    return jsonify(mensagem=msg, lancamentos=[buscar(i) for i in ids]), 201
 
 
 @bp.put("/<int:lancamento_id>")
@@ -151,12 +174,21 @@ def atualizar(lancamento_id):
                 "data": atual["data"], "categoria_id": atual["categoria_id"],
                 "forma_pagamento_id": atual["forma_pagamento_id"], "cartao_id": atual["cartao_id"],
                 "observacao": atual["observacao"]}, **corpo_json()}
+    if atual["parcela_total"] > 1:
+        mudou = [c for c in ("tipo", "forma_pagamento_id", "cartao_id", "data")
+                 if str(dados[c]) != str(atual[c])]
+        centavos = dinheiro_em_centavos(dados, "valor", {})
+        if mudou or centavos != atual["valor_centavos"] or str(dados.get("parcelas", 1)) not in ("1", str(atual["parcela_total"])):
+            raise ErroApi("Em compras parceladas só é possível editar descrição, categoria e observação. "
+                          "Para mudar valor, data ou cartão, exclua a compra e lance novamente.", 409)
+    dados.pop("parcelas", None)
     v = _validar(dados)
     db = get_db()
     cartao_id = fatura_id = None
     if v["cartao"]:
         cartao_id = v["cartao"]["id"]
-        fatura_id = obter_ou_criar_fatura(db, v["cartao"], dt.date.fromisoformat(v["data"]))
+        fatura_id = (atual["fatura_id"] if atual["parcela_total"] > 1 else
+                     obter_ou_criar_fatura(db, v["cartao"], dt.date.fromisoformat(v["data"])))
     db.execute(
         """UPDATE lancamento SET tipo=?, descricao=?, valor_centavos=?, data=?, categoria_id=?,
                   forma_pagamento_id=?, cartao_id=?, fatura_id=?, observacao=?
@@ -170,8 +202,14 @@ def atualizar(lancamento_id):
 @bp.delete("/<int:lancamento_id>")
 @login_obrigatorio
 def excluir(lancamento_id):
-    buscar(lancamento_id)
+    """Exclui um lançamento. Com ?grupo=1, exclui todas as parcelas da mesma compra."""
+    atual = buscar(lancamento_id)
     db = get_db()
+    if request.args.get("grupo") == "1" and atual["grupo_parcelamento"]:
+        cur = db.execute("DELETE FROM lancamento WHERE grupo_parcelamento = ? AND usuario_id = ?",
+                         (atual["grupo_parcelamento"], g.usuario["id"]))
+        db.commit()
+        return jsonify(mensagem=f"{cur.rowcount} parcelas excluídas")
     db.execute("DELETE FROM lancamento WHERE id = ? AND usuario_id = ?", (lancamento_id, g.usuario["id"]))
     db.commit()
     return jsonify(mensagem="Lançamento excluído")
