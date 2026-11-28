@@ -102,7 +102,7 @@ Nada precisa ser configurado para rodar. Opcionalmente, as variáveis de ambient
 | Variável | Padrão | Descrição |
 |---|---|---|
 | `DINDIN_DB` | `instance/dindin.db` | Caminho do arquivo do banco SQLite |
-| `DINDIN_SECRET_KEY` | (chave de desenvolvimento) | Chave que assina o cookie de sessão |
+| `DINDIN_SECRET_KEY` | gerada na 1ª execução (`instance/chave_secreta`) | Chave que assina o cookie de sessão; cada instalação tem a sua |
 | `DINDIN_HOST` | `127.0.0.1` | Use `0.0.0.0` para acessar de outros computadores da rede |
 | `DINDIN_PORTA` | `5000` | Porta do servidor |
 | `DINDIN_SMTP_HOST`, `DINDIN_SMTP_PORTA`, `DINDIN_SMTP_USUARIO`, `DINDIN_SMTP_SENHA`, `DINDIN_SMTP_REMETENTE` | (vazio) | Servidor de e-mail para enviar o link de recuperação de senha (ex.: Gmail com "senha de app", porta 587) |
