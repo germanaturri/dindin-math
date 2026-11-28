@@ -12,6 +12,7 @@ Recuperação de senha ("esqueci minha senha"):
 import datetime as dt
 import functools
 import hashlib
+import os
 import secrets
 
 from flask import Blueprint, g, jsonify, request, session
@@ -188,7 +189,8 @@ def esqueci_senha():
     db.execute("INSERT INTO recuperacao_senha (usuario_id, token_hash, expira_em) VALUES (?, ?, ?)",
                (usuario["id"], _hash_token(token), expira))
     db.commit()
-    link = f"{request.host_url.rstrip('/')}/app/redefinir-senha?token={token}"
+    base = os.environ.get("DINDIN_URL_BASE") or request.host_url   # endereço em que o sistema está rodando
+    link = f"{base.rstrip('/')}/app/redefinir-senha?token={token}"
     enviar_email(
         mail, "DinDin Math - redefinição de senha",
         f"Olá, {usuario['nome']}!\n\nRecebemos um pedido para redefinir a sua senha do DinDin Math.\n"

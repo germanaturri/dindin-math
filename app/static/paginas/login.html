@@ -15,12 +15,13 @@
       <button class="btn" style="width:100%;justify-content:center" type="submit">Entrar</button>
     </form>
     <p style="text-align:center;font-size:14px">Não tem conta? <a href="/app/cadastro">Cadastre-se</a></p>
-    <div class="dica">Conta de demonstração: <b>demo@dindin.com</b> · senha <b>Demo1234</b></div>
+    <div class="dica" id="dicaDemo" hidden>Conta de demonstração: <b>demo@dindin.com</b> · senha <b>Demo1234</b></div>
   </div></section>
 </div>
 <script src="/static/js/api.js"></script>
 <script>
 if (new URLSearchParams(location.search).get('redefinida')) $('#okRedef').hidden = false;
+API.get('/api/saude').then((r) => { $('#dicaDemo').hidden = !r.conta_demo; }).catch(() => {});
 $('#form').addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target; limparErros(f); const b = $('button', f); b.disabled = true;
   try { await API.post('/api/auth/login', { email: f.email.value, senha: f.senha.value }); location.href = '/'; }

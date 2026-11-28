@@ -38,9 +38,14 @@ def enviar_email(destinatario: str, assunto: str, texto: str) -> bool:
     msg.set_content(texto)
     host = os.environ["DINDIN_SMTP_HOST"]
     porta = int(os.environ.get("DINDIN_SMTP_PORTA", "587"))
-    with smtplib.SMTP(host, porta, timeout=15) as smtp:
-        smtp.starttls()
-        if os.environ.get("DINDIN_SMTP_USUARIO"):
-            smtp.login(os.environ["DINDIN_SMTP_USUARIO"], os.environ.get("DINDIN_SMTP_SENHA", ""))
-        smtp.send_message(msg)
-    return True
+    try:
+        with smtplib.SMTP(host, porta, timeout=15) as smtp:
+            smtp.starttls()
+            if os.environ.get("DINDIN_SMTP_USUARIO"):
+                smtp.login(os.environ["DINDIN_SMTP_USUARIO"], os.environ.get("DINDIN_SMTP_SENHA", ""))
+            smtp.send_message(msg)
+        return True
+    except (OSError, smtplib.SMTPException) as erro:
+        # não derruba a requisição: registra no log do servidor (onde o link pode ser consultado)
+        current_app.logger.error("[DinDin Math] Falha ao enviar e-mail para %s: %s\n%s", destinatario, erro, texto)
+        return False

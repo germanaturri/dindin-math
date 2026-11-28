@@ -88,3 +88,12 @@ def test_redefinir_libera_login_bloqueado(client):
     token = token_de(pedir_link(client))
     client.post("/api/auth/redefinir-senha", json={"token": token, "senha": "NovaSenha9"})
     assert client.post("/api/auth/login", json={"email": "demo@dindin.com", "senha": "NovaSenha9"}).status_code == 200
+
+
+def test_em_producao_link_nao_aparece_e_falha_de_email_nao_derruba(client, monkeypatch):
+    # servidor público: modo demonstração desligado e SMTP inacessível
+    monkeypatch.setenv("DINDIN_MODO_DEMO", "0")
+    monkeypatch.setenv("DINDIN_SMTP_HOST", "127.0.0.1")
+    monkeypatch.setenv("DINDIN_SMTP_PORTA", "1")
+    r = client.post("/api/auth/esqueci-senha", json={"email": "demo@dindin.com"})
+    assert r.status_code == 200 and "link_demonstracao" not in r.json

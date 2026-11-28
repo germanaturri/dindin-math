@@ -49,7 +49,8 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.get("/api/saude")
     def saude():
-        return jsonify(status="ok", aplicacao="DinDin Math")
+        return jsonify(status="ok", aplicacao="DinDin Math",
+                       conta_demo=os.environ.get("DINDIN_MOSTRAR_DEMO", "1") == "1")
 
     # ---------- Front-end ----------
     paginas = os.path.join(app.static_folder, "paginas")
